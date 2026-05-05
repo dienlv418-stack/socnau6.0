@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sóc Nâu - Học Tiếng Anh</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(2deg); } }
+        .animate-float { animation: float 4s infinite ease-in-out; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+        .animate-shake { animation: shake 0.1s ease-in-out infinite; }
+        @keyframes bounce-in { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
+        .animate-bounce-in { animation: bounce-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fade-in { animation: fade-in 0.3s ease-out; }
+        
+        body { margin: 0; background-color: #020617; overflow: hidden; position: fixed; width: 100%; height: 100%; }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.3);
+        }
+        
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .drop-shadow-3d {
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+        }
+
+        .forest-bg {
+            background-image: url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?q=80&w=2000');
+            background-size: cover;
+            background-position: center;
+        }
+
+        .hud-top-bar {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.4), transparent);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const playSound = (type) => {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            if (type === 'correct') {
+                osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1046.50, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                osc.start(); osc.stop(ctx.currentTime + 0.3);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+                osc.start(); osc.stop(ctx.currentTime + 0.2);
+            } else if (type === 'click') {
+                osc.frequency.setValueAtTime(800, ctx.currentTime);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+                osc.start(); osc.stop(ctx.currentTime + 0.2);
+            }
+        };
+
+        const ItemIcon = ({ type, size = "w-10 h-10 md:w-14 md:h-14" }) => {
+            switch (type) {
+                case 'acorn': return <span className={`${size} text-3xl md:text-5xl flex items-center justify-center drop-shadow-3d`}>🌰</span>;
+                case 'rock': return <span className={`${size} text-3xl md:text-5xl flex items-center justify-center drop-shadow-3d`}>🪨</span>;
+                case 'book': return <span className={`${size} text-3xl md:text-5xl flex items-center justify-center drop-shadow-[0_0_15px_rgba(59,130,246,0.8)]`}>📖</span>;
+                case 'shield': return <span className={`${size} text-3xl md:text-5xl flex items-center justify-center drop-shadow-[0_0_15px_rgba(34,211,238,0.8)]`}>🛡️</span>;
+                default: return null;
+            }
+        };
+
+        const SquirrelAvatar = ({ isDead = false }) => (
+            <div className="relative w-full h-full flex items-center justify-center">
+                <svg viewBox="0 0 200 200" className={`w-full h-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)] ${isDead ? 'grayscale blur-[1px]' : ''}`}>
+                    {/* Tail */}
+                    <path d="M120 140 Q180 140 190 80 Q200 20 140 40 Q110 50 115 80" fill="#8B4513" />
+                    
+                    {/* Back Feet */}
+                    <ellipse cx="70" cy="175" rx="15" ry="8" fill="#8B4513" />
+                    <ellipse cx="130" cy="175" rx="15" ry="8" fill="#8B4513" />
+                    
+                    {/* Body */}
+                    <ellipse cx="100" cy="135" rx="45" ry="55" fill="#A0522D" />
+                    <ellipse cx="100" cy="145" rx="30" ry="40" fill="#DEB887" opacity="0.8" />
+                    
+                    {/* Arms */}
+                    <path d="M60 130 Q45 130 50 150" fill="none" stroke="#8B4513" strokeWidth="8" strokeLinecap="round" />
+                    <path d="M140 130 Q155 130 150 150" fill="none" stroke="#8B4513" strokeWidth="8" strokeLinecap="round" />
+
+                    {/* Ears */}
+                    <path d="M75 50 Q65 10 85 45" fill="#8B4513" />
+                    <path d="M125 50 Q135 10 115 45" fill="#8B4513" />
+                    
+                    {/* Head */}
+                    <circle cx="100" cy="80" r="38" fill="#A0522D" />
+                    {isDead ? (
+                        <><path d="M80 75 L90 85 M90 75 L80 85" stroke="black" strokeWidth="3" /><path d="M110 75 L120 85 M120 75 L110 85" stroke="black" strokeWidth="3" /></>
+                    ) : (
+                        <><circle cx="85" cy="75" r="6" fill="black" /><circle cx="115" cy="75" r="6" fill="black" /></>
+                    )}
+                    <circle cx="100" cy="85" r="4" fill="#333" />
+                    <path d="M92 95 Q100 102 108 95" fill="none" stroke="#333" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+            </div>
+        );
+
+        const MASTER_QUIZ_BANK = [
+            { q: 'Apple', a: 'Quả táo', options: ['Quả táo', 'Quả cam', 'Quả chuối'], icon: '🍎' },
+            { q: 'Banana', a: 'Quả chuối', options: ['Quả táo', 'Quả dâu', 'Quả chuối'], icon: '🍌' },
+            { q: 'Cat', a: 'Con mèo', options: ['Con chó', 'Con mèo', 'Con chuột'], icon: '🐱' },
+            { q: 'Dog', a: 'Con chó', options: ['Con chó', 'Con mèo', 'Con thỏ'], icon: '🐶' },
+            { q: 'Sun', a: 'Mặt trời', options: ['Mặt trời', 'Mặt trăng', 'Ngôi sao'], icon: '☀️' }
+        ];
+
+        const LEVELS = [
+            { label: 'Tân Binh', color: 'bg-emerald-400', speed: 1.2, rate: 1800 },
+            { label: 'Chiến Binh', color: 'bg-orange-500', speed: 1.8, rate: 1300 },
+            { label: 'Huyền Thoại', color: 'bg-rose-500', speed: 2.8, rate: 900 },
+        ];
+
+        function App() {
+            const [gameState, setGameState] = useState('menu');
+            const [viewMode, setViewMode] = useState('mobile'); 
+            const [isPaused, setIsPaused] = useState(false);
+            const [score, setScore] = useState(0); 
+            const [missedCount, setMissedCount] = useState(0); 
+            const [shieldActive, setShieldActive] = useState(false);
+            const [items, setItems] = useState([]);
+            const [activeLevelIdx, setActiveLevelIdx] = useState(0);
+            const [currentQuiz, setCurrentQuiz] = useState(null);
+            const [quizFeedback, setQuizFeedback] = useState(null); 
+            
+            const quizQueue = useRef([]);
+            const gameRef = useRef(null);
+            const squirrelRef = useRef(null);
+            const squirrelX = useRef(50);
+            const itemsRef = useRef([]);
+            const requestRef = useRef();
+            const lastSpawn = useRef(0);
+
+            const startGameWithLevel = (idx) => {
+                playSound('click');
+                setActiveLevelIdx(idx);
+                setScore(0);
+                setMissedCount(0);
+                setItems([]);
+                itemsRef.current = [];
+                setGameState('playing');
+                setIsPaused(false);
+                setShieldActive(false);
+            };
+
+            const update = (time) => {
+                if (gameState === 'playing' && !currentQuiz && !isPaused) {
+                    if (score >= 500) { setGameState('victory'); return; }
+                    if (missedCount >= 5) { setGameState('gameover'); return; }
+
+                    const config = LEVELS[activeLevelIdx];
+                    // Giảm tốc độ rơi trên di động thêm 20% so với bản cũ (từ 0.5 xuống 0.4)
+                    const spdMul = viewMode === 'mobile' ? 0.4 : 1.0;
+
+                    if (time - lastSpawn.current > config.rate) {
+                        const types = ['acorn', 'acorn', 'rock', 'rock', 'book', 'shield'];
+                        const type = types[Math.floor(Math.random() * types.length)];
+                        itemsRef.current.push({
+                            id: Math.random(),
+                            x: Math.random() * 84 + 8,
+                            y: -10,
+                            type,
+                            speed: (config.speed + (type === 'rock' ? 0.5 : 0)) * spdMul,
+                            rotation: Math.random() * 360
+                        });
+                        lastSpawn.current = time;
+                    }
+
+                    itemsRef.current = itemsRef.current.map(item => ({
+                        ...item,
+                        y: item.y + item.speed,
+                        rotation: item.rotation + 2
+                    })).filter(item => {
+                        const sX = squirrelX.current;
+                        const isHit = item.y > 80 && item.y < 90 && Math.abs(item.x - sX) < (viewMode === 'mobile' ? 10 : 8);
+                        if (isHit) {
+                            if (item.type === 'acorn') { setScore(s => s + 10); playSound('click'); }
+                            if (item.type === 'book') { 
+                                if (quizQueue.current.length === 0) quizQueue.current = [...MASTER_QUIZ_BANK].sort(() => Math.random() - 0.5);
+                                setCurrentQuiz(quizQueue.current.pop()); 
+                            }
+                            if (item.type === 'shield') { setShieldActive(true); setTimeout(() => setShieldActive(false), 5000); }
+                            if (item.type === 'rock' && !shieldActive) { setScore(s => Math.max(0, s - 20)); playSound('wrong'); }
+                            return false;
+                        }
+                        if (item.y >= 105) {
+                            if (item.type === 'acorn') setMissedCount(prev => prev + 1);
+                            return false;
+                        }
+                        return true;
+                    });
+                    setItems([...itemsRef.current]);
+                }
+                requestRef.current = requestAnimationFrame(update);
+            };
+
+            useEffect(() => {
+                requestRef.current = requestAnimationFrame(update);
+                return () => cancelAnimationFrame(requestRef.current);
+            }, [gameState, isPaused, currentQuiz, viewMode, shieldActive]);
+
+            const handleMove = (e) => {
+                if (gameState !== 'playing' || currentQuiz || isPaused) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const rect = gameRef.current.getBoundingClientRect();
+                const sidebarOffset = (viewMode === 'desktop' ? 280 : 0);
+                const xPos = clientX - rect.left - sidebarOffset;
+                const width = rect.width - sidebarOffset;
+                let xPercent = (xPos / width) * 100;
+                xPercent = Math.max(8, Math.min(92, xPercent));
+                squirrelX.current = xPercent;
+                if (squirrelRef.current) squirrelRef.current.style.left = `${xPercent}%`;
+            };
+
+            return (
+                <div className="fixed inset-0 bg-slate-950 flex items-center justify-center md:p-4 font-sans text-white">
+                    <div className="absolute inset-0 forest-bg brightness-[0.7] scale-105" />
+
+                    <div ref={gameRef} className={`relative glass-panel overflow-hidden flex transition-all duration-500 shadow-2xl ${viewMode === 'desktop' ? 'w-full h-full max-w-[1100px] max-h-[800px] rounded-[3rem]' : 'w-full h-full md:max-w-[420px] md:h-[90vh] md:rounded-[3rem]'}`} 
+                        onMouseMove={handleMove} onTouchMove={handleMove}>
+                        
+                        {/* Sidebar (Desktop Only) */}
+                        {gameState === 'playing' && viewMode === 'desktop' && (
+                            <div className="w-[280px] h-full p-8 flex flex-col gap-6 glass-card border-r-0">
+                                <div className="bg-white/5 py-8 rounded-[2.5rem] border border-white/10 text-center">
+                                    <div className="w-24 h-24 mx-auto mb-4"><SquirrelAvatar /></div>
+                                    <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-[10px] font-black text-emerald-400 uppercase">{LEVELS[activeLevelIdx].label}</span>
+                                </div>
+                                <div className="mt-auto glass-panel p-8 rounded-[3rem] text-center border-white/20">
+                                    <div className="text-[10px] text-emerald-300 uppercase font-black mb-1">ĐIỂM SỐ</div>
+                                    <div className="text-5xl font-black">{score}</div>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="relative flex-1 h-full overflow-hidden">
+                            <div className={`absolute inset-0 transition-opacity duration-1000 ${gameState === 'playing' ? 'bg-emerald-950/10 backdrop-blur-[4px]' : 'bg-transparent'}`} />
+
+                            {/* HUD Mobile */}
+                            {gameState === 'playing' && (
+                                <div className={`absolute top-0 left-0 w-full z-[100] px-4 py-3 flex items-center justify-between hud-top-bar ${viewMode === 'mobile' ? 'flex' : 'flex md:px-8 md:pt-8'}`}>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => setIsPaused(true)} className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-emerald-400"><i className="fa-solid fa-pause text-sm"></i></button>
+                                        <button onClick={() => setGameState('menu')} className="w-10 h-10 glass-panel rounded-xl flex items-center justify-center text-white/50"><i className="fa-solid fa-house text-sm"></i></button>
+                                    </div>
+
+                                    <div className="flex items-center gap-4">
+                                        <div className="glass-panel px-4 py-1.5 rounded-full flex items-center gap-2 border-emerald-500/30">
+                                            <span className="text-lg">🌰</span>
+                                            <span className="font-black text-lg leading-none">{score}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            {[...Array(5)].map((_, i) => (
+                                                <span key={i} className={`text-sm transition-all ${i < missedCount ? 'opacity-10 scale-75' : 'drop-shadow-md'}`}>🌰</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Game Objects */}
+                            {items.map(item => (
+                                <div key={item.id} className="absolute z-20" style={{ left: `${item.x}%`, top: `${item.y}%`, transform: `translate(-50%, -50%) rotate(${item.rotation}deg)` }}>
+                                    <ItemIcon type={item.type} />
+                                </div>
+                            ))}
+
+                            <div ref={squirrelRef} className={`absolute bottom-8 z-40 transition-transform duration-75 ${viewMode === 'mobile' ? 'w-24 h-24' : 'w-36 h-36'}`} style={{ left: '50%', transform: 'translateX(-50%)' }}>
+                                {shieldActive && <div className="absolute inset-[-10px] rounded-full border-4 border-cyan-400/50 border-t-transparent animate-spin" />}
+                                <SquirrelAvatar />
+                            </div>
+
+                            {/* Screens */}
+                            {gameState === 'menu' && (
+                                <div className="absolute inset-0 z-[150] flex flex-col items-center justify-center p-8 animate-fade-in text-center">
+                                    <div className="absolute top-6 right-6 flex gap-1 glass-panel p-1 rounded-xl scale-90">
+                                        <button onClick={() => setViewMode('mobile')} className={`px-3 py-1.5 rounded-lg text-[10px] font-bold ${viewMode === 'mobile' ? 'bg-emerald-500' : 'text-white/40'}`}>MOBILE</button>
+                                        <button onClick={() => setViewMode('desktop')} className={`px-3 py-1.5 rounded-lg text-[10px] font-bold ${viewMode === 'desktop' ? 'bg-emerald-500' : 'text-white/40'}`}>PC</button>
+                                    </div>
+                                    
+                                    <div className="w-48 h-48 mb-6 animate-float"><SquirrelAvatar /></div>
+                                    <h1 className="text-7xl font-black text-white italic tracking-tighter uppercase mb-10 drop-shadow-2xl">SÓC NÂU</h1>
+                                    <button onClick={() => setGameState('select')} className="px-12 py-5 bg-white text-black font-black text-lg rounded-2xl shadow-xl hover:scale-105 active:scale-95 transition-all uppercase tracking-widest">Bắt đầu</button>
+                                </div>
+                            )}
+
+                            {gameState === 'select' && (
+                                <div className="absolute inset-0 z-[160] glass-card flex flex-col items-center justify-center p-6 animate-fade-in">
+                                    <h2 className="text-3xl font-black mb-10 uppercase italic tracking-widest">Độ khó</h2>
+                                    <div className="flex flex-col gap-4 w-full max-w-[280px]">
+                                        {LEVELS.map((lvl, idx) => (
+                                            <button key={idx} onClick={() => startGameWithLevel(idx)} className="group flex items-center justify-between p-6 glass-panel rounded-2xl hover:bg-white/10 transition-all">
+                                                <span className="font-black uppercase text-sm tracking-widest">{lvl.label}</span>
+                                                <div className={`w-8 h-8 rounded-lg ${lvl.color} flex items-center justify-center text-xs shadow-lg`}><i className="fa-solid fa-bolt"></i></div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <button onClick={() => setGameState('menu')} className="mt-8 text-white/40 text-[10px] font-bold uppercase tracking-widest">Trở lại</button>
+                                </div>
+                            )}
+
+                            {currentQuiz && (
+                                <div className="absolute inset-0 z-[200] flex items-center justify-center p-6 bg-slate-950/70 backdrop-blur-xl">
+                                    <div className={`w-full max-w-[340px] p-8 glass-card rounded-[2.5rem] border-2 text-center animate-bounce-in ${quizFeedback === 'correct' ? 'border-emerald-500' : quizFeedback === 'wrong' ? 'border-rose-500' : 'border-blue-500'}`}>
+                                        <div className="text-6xl mb-6">{currentQuiz.icon}</div>
+                                        <h3 className="text-4xl font-black text-white mb-8 italic uppercase tracking-tighter">{currentQuiz.q}</h3>
+                                        <div className="grid gap-3">
+                                            {currentQuiz.options.map((opt) => (
+                                                <button key={opt} disabled={!!quizFeedback} onClick={() => {
+                                                    const isCorrect = opt === currentQuiz.a;
+                                                    setQuizFeedback(isCorrect ? 'correct' : 'wrong');
+                                                    if (isCorrect) { setScore(s => s + 20); playSound('correct'); } else { playSound('wrong'); }
+                                                    setTimeout(() => { setCurrentQuiz(null); setQuizFeedback(null); }, 800);
+                                                }} className={`py-4 rounded-xl font-black text-xs uppercase tracking-widest border-2 transition-all ${!quizFeedback ? 'bg-white/5 border-white/10 active:scale-95' : opt === currentQuiz.a ? 'bg-emerald-500 border-emerald-400' : 'opacity-40 border-transparent'}`}>{opt}</button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {isPaused && (
+                                <div className="absolute inset-0 z-[210] bg-black/60 backdrop-blur-md flex items-center justify-center p-6">
+                                    <div className="glass-panel p-10 rounded-[3rem] text-center w-full max-w-[300px]">
+                                        <h2 className="text-2xl font-black mb-8 uppercase italic">Tạm dừng</h2>
+                                        <button onClick={() => setIsPaused(false)} className="w-full py-5 bg-white text-black font-black rounded-2xl uppercase tracking-widest mb-4">Tiếp tục</button>
+                                        <button onClick={() => setGameState('menu')} className="w-full py-4 text-white/50 font-bold uppercase text-[10px]">Thoát game</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {(gameState === 'victory' || gameState === 'gameover') && (
+                                <div className="absolute inset-0 z-[250] bg-black/80 flex items-center justify-center p-6">
+                                    <div className="glass-card p-10 rounded-[3rem] text-center w-full max-w-[340px] border-2 border-white/10 animate-bounce-in">
+                                        <h2 className={`text-4xl font-black mb-4 italic uppercase ${gameState === 'victory' ? 'text-emerald-400' : 'text-rose-500'}`}>{gameState === 'victory' ? 'Thắng rồi!' : 'Hết mạng'}</h2>
+                                        <div className="bg-white/5 rounded-2xl p-6 mb-8 border border-white/10">
+                                            <div className="text-[10px] text-white/30 uppercase mb-1">Tổng điểm</div>
+                                            <div className="text-5xl font-black">{score}</div>
+                                        </div>
+                                        <button onClick={() => setGameState('select')} className="w-full py-5 bg-white text-black font-black rounded-2xl uppercase tracking-widest">Chơi lại</button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
